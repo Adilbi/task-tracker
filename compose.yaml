@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tasktracker
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?укажите DB_PASSWORD в .env}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U postgres -d tasktracker
+      interval: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TASKTRACKER_DB_URL: jdbc:postgresql://db:5432/tasktracker
+      TASKTRACKER_DB_PASSWORD: ${DB_PASSWORD}
+      TASKTRACKER_API_DOCS: "false"
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    command: caddy reverse-proxy --from ${DOMAIN:?укажите DOMAIN в .env} --to app:8080
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy:/data
+
+volumes:
+  db:
+  caddy:

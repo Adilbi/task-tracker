@@ -1,14 +1,93 @@
-# Task Tracker
+# Трекер задач
 
-Консольный трекер задач: обычные задачи, эпики с подзадачами, история просмотров.
-Три взаимозаменяемых хранилища за одним интерфейсом `TaskManager`: в памяти, CSV-файл
-и PostgreSQL — выбираются без изменения кода приложения.
+Веб-приложение для личных дел: доска с тремя колонками, эпики с прогрессом, сроки, приоритеты и история просмотров. У каждого пользователя свой аккаунт и свои данные.
 
-## Стек
+**Стек:** Java 21, Spring Boot 4 (Web MVC, Security, Data JPA, Session), Flyway, PostgreSQL, React, TypeScript, Vite.
 
-Java 17+, Maven, JUnit 5, JDBC (`org.postgresql:postgresql`).
+## Запуск на Windows
 
-## Навыки, которые прокачал на этом проекте
+Нужны JDK 21+ и запущенный PostgreSQL. Дважды щёлкните `start.cmd` или выполните:
+
+```powershell
+.\start.cmd
+```
+
+Скрипт спросит пароль PostgreSQL, создаст базу `tasktracker`, соберёт приложение и откроет http://localhost:8080. Node.js ставить не нужно, сборка скачает его сама.
+
+## Запуск вручную
+
+```bash
+./mvnw package -DskipTests
+java -jar target/task-tracker.jar
+```
+
+| Переменная | По умолчанию |
+|---|---|
+| `TASKTRACKER_DB_URL` | `jdbc:postgresql://localhost:5432/tasktracker` |
+| `TASKTRACKER_DB_USER` | `postgres` |
+| `TASKTRACKER_DB_PASSWORD` | `postgres` |
+| `TASKTRACKER_API_DOCS` | `true`, Swagger на `/swagger-ui.html` |
+| `PORT` | `8080` |
+
+Таблицы создаёт Flyway в отдельной схеме `tracker`. Таблица `public.tasks` от консольной версии не изменяется.
+
+## Публикация в интернете
+
+Нужен сервер с Docker и домен, направленный на его адрес.
+
+```bash
+cp .env.example .env    # укажите домен и длинный пароль базы
+docker compose up -d --build
+```
+
+Caddy сам получит сертификат HTTPS. Наружу открыты только порты 80 и 443. Данные лежат в томе `db`. Резервная копия:
+
+```bash
+docker compose exec db pg_dump -U postgres tasktracker > backup.sql
+```
+
+## Разработка
+
+```bash
+./mvnw spring-boot:run            # API на :8080
+cd frontend && npm ci && npm run dev   # интерфейс на :5173 с мгновенным обновлением
+```
+
+Тестам бэкенда нужна отдельная база, рабочая не используется:
+
+```bash
+createdb -U postgres tasktracker_test
+./mvnw test
+cd frontend && npm test
+```
+
+Другой адрес тестовой базы задаёт `TASKTRACKER_TEST_DB_URL`.
+
+## Логика
+
+- Задача может быть самостоятельной или входить в эпик. Её можно перенести в другой эпик или отвязать.
+- Статус эпика не хранится, а вычисляется по задачам: все новые или их нет → «Не начат», все готовы → «Завершён», иначе «В работе».
+- Удаление эпика удаляет и его задачи.
+- История не содержит повторов: повторный просмотр поднимает запись наверх.
+
+## Устройство
+
+```
+src/main/java/tasktracker/
+  account/   регистрация, вход, смена пароля
+  task/      задачи и порядок на доске
+  epic/      эпики и расчёт прогресса
+  history/   история просмотров
+  config/    безопасность и раздача страниц
+src/main/resources/db/migration/   схема базы
+frontend/src/                      интерфейс
+```
+
+Безопасность: пароли хранятся как BCrypt, вход через cookie с HttpOnly и защитой от CSRF, число попыток входа ограничено, чужие записи отдают 404.
+
+## Навыки, которые прокачал на первой, консольной версии
+
+Её код (хранение в памяти, CSV и JDBC) остался в истории Git, коммит `8fc0889`.
 
 - **Java Core / ООП** — наследование (`Task` → `Epic`/`Subtask`), полиморфизм, работа с коллекциями (`HashMap`, `ArrayList`), свои `equals`/`hashCode`, enum'ы, кастомные unchecked-исключения
 - **Структуры данных** — сам написал историю просмотров на двусвязном списке + хэш-карте (без `java.util.LinkedList`), чтобы добавление/удаление было за O(1)
@@ -18,116 +97,3 @@ Java 17+, Maven, JUnit 5, JDBC (`org.postgresql:postgresql`).
 - **Maven** — настроил `pom.xml` с нуля (до этого был просто IntelliJ-модуль без сборщика), подключил зависимости, собрал runnable fat-jar через `shade-plugin`
 - **JUnit 5** — писал тесты на менеджеры, разобрался с `@TempDir` для файловых тестов и `Assumptions.abort()`, чтобы тест на БД не валил сборку, если Postgres не поднят
 - **Git/GitHub** — первый раз выкладывал проект через `gh` CLI прямо из терминала, а не руками через сайт
-
-## Структура
-
-```
-src/main/java/tasktracker/            модель (Task, Epic, Subtask) и Main (CLI)
-src/main/java/tasktracker/manager/    контракт TaskManager + In-memory/CSV реализации
-src/main/java/tasktracker/manager/jdbc/  реализация поверх PostgreSQL
-src/main/java/practice/               отдельное учебное упражнение (DI/тестирование), с трекером не связано
-src/main/resources/schema.sql         DDL для PostgreSQL
-src/test/java/...                     JUnit 5 тесты (зеркалят структуру main)
-```
-
-## Сборка и запуск
-
-```bash
-mvn test              # юнит-тесты (JdbcTaskManagerTest сам пропускается, если Postgres недоступен)
-mvn package            # target/task-tracker.jar - runnable fat-jar со всеми зависимостями
-java -jar target/task-tracker.jar
-```
-
-## Выбор хранилища
-
-Хранилище выбирается переменной окружения `TASKTRACKER_STORAGE`
-(или системным свойством `-Dtasktracker.storage=...`):
-
-| Значение             | Реализация              | Где живут данные                     |
-|----------------------|--------------------------|---------------------------------------|
-| `file` (по умолчанию) | `FileBackedTasksManager` | `tasktracker-data.csv` в рабочей директории |
-| `memory`              | `InMemoryTaskManager`    | только в оперативной памяти процесса  |
-| `postgres`            | `JdbcTaskManager`        | таблица `tasks` в PostgreSQL          |
-
-```bash
-TASKTRACKER_STORAGE=memory java -jar target/task-tracker.jar
-TASKTRACKER_STORAGE=postgres java -jar target/task-tracker.jar
-```
-
-## Подключение к PostgreSQL
-
-1. Поднимите PostgreSQL (локально или в Docker) и создайте базу:
-
-   ```bash
-   docker run --name tasktracker-db -e POSTGRES_PASSWORD=postgres \
-     -e POSTGRES_DB=tasktracker -p 5432:5432 -d postgres:16
-   ```
-
-2. Примените схему:
-
-   ```bash
-   psql -h localhost -U postgres -d tasktracker -f src/main/resources/schema.sql
-   ```
-
-3. При отличии от значений по умолчанию (`localhost:5432/tasktracker`, пользователь/пароль
-   `postgres`/`postgres`) задайте переменные окружения:
-
-   ```bash
-   export TASKTRACKER_DB_URL=jdbc:postgresql://localhost:5432/tasktracker
-   export TASKTRACKER_DB_USER=postgres
-   export TASKTRACKER_DB_PASSWORD=postgres
-   ```
-
-   Креды сознательно не хранятся в файле в репозитории — только через переменные окружения.
-
-4. Запустите с `TASKTRACKER_STORAGE=postgres`.
-
-`JdbcTaskManagerTest` использует ту же конфигурацию: если база недоступна, тест
-помечается как aborted/skipped, а не роняет сборку — так `mvn test` работает и без
-поднятого Postgres.
-
-### Схема данных
-
-`Task`/`Epic`/`Subtask` хранятся в одной таблице `tasks` с дискриминатором `kind`
-(single table inheritance) — то же представление, что использовал CSV-формат
-`FileBackedTasksManager`, просто источник истины теперь база:
-
-```
-tasks(id SERIAL PK, kind, title, description, status, epic_id REFERENCES tasks(id) ON DELETE CASCADE)
-```
-
-Удаление эпика каскадно удаляет его подзадачи на уровне БД (`ON DELETE CASCADE`).
-Статус эпика не хранится независимо — пересчитывается по статусам подзадач при
-каждом создании/обновлении/удалении подзадачи (`EpicStatusCalculator`, общий для
-in-memory и JDBC реализаций).
-
-## Что было исправлено при подготовке к БД
-
-Прежняя версия (плоский `src/`, без Maven) содержала несколько багов, которые
-всплыли бы при переносе на БД, поэтому исправлены сейчас:
-
-- Загрузка файла падала на первой же подзадаче: `Subtask` создавался с `epic=null`,
-  а `createSubtask` требовал непустой `Epic`. Теперь загрузка идёт в два прохода
-  (сначала эпики, потом подзадачи), и `Subtask` физически не может существовать без `Epic`.
-- При загрузке из файла все id перевыдавались заново, из-за чего сохранённая история
-  просмотров переставала совпадать с реальными задачами. Добавлены `restore*`-методы,
-  которые сохраняют исходный id и продвигают счётчик.
-- CSV-парсинг был наивным `split(",")` и ломался на запятой в названии/описании.
-  Добавлено полноценное экранирование (кавычки, `""`).
-- Удаление эпика не удаляло его подзадачи (in-memory) — теперь удаляются каскадно,
-  как это и происходит в PostgreSQL через `ON DELETE CASCADE`.
-- `clearAllStorage()` не чистил историю просмотров, оставляя висячие ссылки.
-- `TaskManager` был интерфейсом с default-методами-заглушками на весь контракт —
-  реализация могла молча ничего не делать. Теперь методы абстрактные.
-- В консольном меню создание подзадачи при ненайденном эпике делало `return` из
-  `main` (не позволяло продолжить работу) — вынесено в отдельный метод, `continue`
-  работает как надо. Также не было пункта выхода из меню и валидации ввода `Scanner`.
-- Единая формула статуса эпика (`EpicStatusCalculator`) вместо дублирования
-  правила в каждой реализации хранилища.
-
-## Возможные развития
-
-- История просмотров у `JdbcTaskManager` пока хранится в памяти процесса, не в БД —
-  осознанное упрощение этой итерации; при необходимости выносится в отдельную таблицу.
-- Пул соединений (HikariCP) вместо `DriverManager.getConnection()` на каждый вызов.
-- Приоритизация задач по времени (`LocalDateTime`/`Duration`, `TreeSet`) и HTTP API.

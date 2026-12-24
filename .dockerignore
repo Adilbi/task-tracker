@@ -1,0 +1,6 @@
+.git
+.idea
+.env
+target
+frontend/node_modules
+frontend/dist
