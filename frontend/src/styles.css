@@ -184,6 +184,10 @@ textarea.input { resize: vertical; }
 .auth-form { align-self: center; justify-self: center; width: min(400px, 100% - 48px); padding: 48px 0; }
 .auth-form h1 { font-size: 2.7rem; }
 .auth-form .form { margin: 30px 0 18px; }
+
+.auth-form.solo { margin: 0 auto; padding-top: min(22vh, 200px); }
+.auth-form.solo .button { margin-top: 20px; }
+.auth-form.solo .form .button { margin-top: 0; }
 .switch { color: var(--muted); }
 .auth-sample { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); gap: 16px; place-content: center; align-items: start; padding: 48px 40px; background: var(--accent-soft); }
 .auth-sample .column { padding-bottom: 14px; }

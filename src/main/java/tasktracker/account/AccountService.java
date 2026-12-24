@@ -63,7 +63,13 @@ public class AccountService implements UserDetailsService {
     public void changePassword(long id, String current, String next) {
         AppUser user = find(id);
         requirePassword(user, current);
-        user.setPasswordHash(hash(next));
+        setPassword(id, next);
+    }
+
+    @Transactional
+    public void setPassword(long id, String password) {
+        find(id).setPasswordHash(hash(password));
+        users.cancelPasswordReset(id);
     }
 
     @Transactional

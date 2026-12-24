@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api'
 import type { Account, Epic, Status, Task } from '../types'
@@ -10,16 +10,18 @@ const sample = (title: string, status: Status, rest: Partial<Sample> = {}): Samp
 const move: Pick<Epic, 'title' | 'color'> = { title: 'Переезд', color: 'LAKE' }
 
 export function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const client = useQueryClient()
   const isNew = mode === 'register'
+  const features = useQuery({ queryKey: ['features'], staleTime: Infinity, queryFn: () => api<{ passwordReset: boolean }>('GET', '/api/auth/features') })
   const submit = useMutation({
     mutationFn: () => api<Account>('POST', `/api/auth/${mode}`, isNew ? form : { email: form.email, password: form.password }),
     onSuccess: (account) => client.setQueryData(['me'], account),
     onError: () => {}, // ошибка видна прямо в форме
   })
   const field = (key: keyof typeof form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }) })
+  if (mode === 'forgot') return <ForgotForm email={form.email} onBack={() => setMode('login')} />
   return (
     <main className="auth">
       <div className="auth-form">
@@ -35,6 +37,9 @@ export function AuthPage() {
           {submit.isError && <p className="error" role="alert">{submit.error.message}</p>}
           <button className="button primary" disabled={submit.isPending}>{isNew ? 'Создать аккаунт' : 'Войти'}</button>
         </form>
+        {!isNew && features.data?.passwordReset && (
+          <p className="switch"><button className="link" onClick={() => { setMode('forgot'); submit.reset() }}>Забыли пароль?</button></p>
+        )}
         <p className="switch">
           {isNew ? 'Уже есть аккаунт?' : 'Впервые здесь?'}{' '}
           <button className="link" onClick={() => { setMode(isNew ? 'login' : 'register'); submit.reset() }}>{isNew ? 'Войти' : 'Создать аккаунт'}</button>
@@ -52,6 +57,29 @@ export function AuthPage() {
           <CardFace task={sample('Купить коробки', 'DONE')} epic={move} />
         </div></div>
       </figure>
+    </main>
+  )
+}
+
+function ForgotForm({ email: initial, onBack }: { email: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initial)
+  const send = useMutation({ mutationFn: () => api('POST', '/api/auth/password/forgot', { email }), onError: () => {} })
+  return (
+    <main className="auth-form solo">
+      <h1>{send.isSuccess ? 'Проверьте почту' : 'Забыли пароль?'}</h1>
+      {send.isSuccess ? (
+        <p className="lead" role="status">Если адрес {email} зарегистрирован, мы отправили на него ссылку. Она действует 30 минут. Не видите письма? Загляните в «Спам».</p>
+      ) : (
+        <>
+          <p className="lead">Пришлём ссылку, по которой можно задать новый.</p>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); send.mutate() }}>
+            <label className="field"><span>Почта</span><input className="input" type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            {send.isError && <p className="error" role="alert">{send.error.message}</p>}
+            <button className="button primary" disabled={send.isPending}>Прислать ссылку</button>
+          </form>
+        </>
+      )}
+      <p className="switch"><button className="link" onClick={onBack}>Вернуться ко входу</button></p>
     </main>
   )
 }

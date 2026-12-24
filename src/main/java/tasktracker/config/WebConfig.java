@@ -14,7 +14,7 @@ public class WebConfig implements WebMvcConfigurer {
     /** Адреса страниц React: сервер отдаёт для них index.html. */
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        for (String path : new String[]{"/", "/epics", "/epics/{id}", "/history", "/settings"}) {
+        for (String path : new String[]{"/", "/epics", "/epics/{id}", "/history", "/settings", "/reset"}) {
             registry.addViewController(path).setViewName("forward:/index.html");
         }
     }

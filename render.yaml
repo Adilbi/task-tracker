@@ -17,6 +17,11 @@ services:
         value: "10000"
       - key: TASKTRACKER_API_DOCS
         value: "false"
+      # Значения вводятся только в панели Render, в репозитории их нет
+      - key: TASKTRACKER_MAIL_API_KEY
+        sync: false
+      - key: TASKTRACKER_MAIL_FROM
+        sync: false
 
 databases:
   - name: task-tracker-db

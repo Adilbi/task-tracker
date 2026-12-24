@@ -1,6 +1,6 @@
 import { ClockCounterClockwise, GearSix, Kanban, SignOut, Stack } from '@phosphor-icons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, NavLink, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { api, useMe } from './api'
 import { Loaded } from './components/State'
 import { TaskDialogRoute } from './components/TaskDialog'
@@ -8,11 +8,14 @@ import { AuthPage } from './pages/Auth'
 import { BoardPage } from './pages/Board'
 import { EpicPage, EpicsPage } from './pages/Epics'
 import { HistoryPage } from './pages/History'
+import { ResetPage } from './pages/Reset'
 import { SettingsPage } from './pages/Settings'
 import type { Account } from './types'
 
 export function App() {
+  const { pathname } = useLocation()
   const me = useMe()
+  if (pathname === '/reset') return <ResetPage />
   return <Loaded queries={[me]}>{() => me.data ? <Shell me={me.data} /> : <AuthPage />}</Loaded>
 }
 

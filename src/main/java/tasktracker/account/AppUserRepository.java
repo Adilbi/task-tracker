@@ -3,6 +3,7 @@ package tasktracker.account;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
@@ -16,4 +17,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from AppUser u where u.id = :id")
     Optional<AppUser> lockById(Long id);
+
+    /** После любой смены пароля отправленная ранее ссылка сброса больше не нужна. */
+    @Modifying
+    @Query(value = "DELETE FROM password_resets WHERE user_id = :id", nativeQuery = true)
+    void cancelPasswordReset(Long id);
 }

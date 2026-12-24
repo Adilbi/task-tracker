@@ -32,6 +32,20 @@ public final class AccountDtos {
             @Size(min = 8, max = 72, message = "Пароль: от 8 до 72 символов") String newPassword) {
     }
 
+    public record ForgotRequest(
+            @NotBlank(message = "Укажите почту") @Email(message = "Проверьте адрес почты")
+            @Size(max = 254, message = "Слишком длинный адрес") String email) {
+    }
+
+    public record ResetRequest(
+            @NotBlank(message = "Откройте ссылку из письма ещё раз") @Size(max = 100, message = "Неверная ссылка") String token,
+            @NotNull(message = "Укажите новый пароль")
+            @Size(min = 8, max = 72, message = "Пароль: от 8 до 72 символов") String newPassword) {
+    }
+
+    public record Features(boolean passwordReset) {
+    }
+
     public record DeleteRequest(@NotBlank(message = "Укажите пароль") String password) {
     }
 

@@ -22,6 +22,9 @@ services:
       TASKTRACKER_DB_URL: jdbc:postgresql://db:5432/tasktracker
       TASKTRACKER_DB_PASSWORD: ${DB_PASSWORD}
       TASKTRACKER_API_DOCS: "false"
+      TASKTRACKER_PUBLIC_URL: https://${DOMAIN}
+      TASKTRACKER_MAIL_API_KEY: ${MAIL_API_KEY:-}
+      TASKTRACKER_MAIL_FROM: ${MAIL_FROM:-}
 
   web:
     image: caddy:2

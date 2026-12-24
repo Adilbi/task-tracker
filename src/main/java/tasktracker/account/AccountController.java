@@ -24,10 +24,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tasktracker.account.AccountDtos.AccountView;
 import tasktracker.account.AccountDtos.DeleteRequest;
+import tasktracker.account.AccountDtos.Features;
+import tasktracker.account.AccountDtos.ForgotRequest;
 import tasktracker.account.AccountDtos.LoginRequest;
 import tasktracker.account.AccountDtos.PasswordRequest;
 import tasktracker.account.AccountDtos.RegisterRequest;
 import tasktracker.account.AccountDtos.RenameRequest;
+import tasktracker.account.AccountDtos.ResetRequest;
 import tasktracker.common.ApiException;
 
 @RestController
@@ -35,6 +38,7 @@ import tasktracker.common.ApiException;
 @RequiredArgsConstructor
 public class AccountController {
     private final AccountService accounts;
+    private final PasswordResetService resets;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contextRepository;
     private final AttemptLimiter limiter;
@@ -61,6 +65,30 @@ public class AccountController {
         } catch (AuthenticationException e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Неверная почта или пароль");
         }
+    }
+
+    @GetMapping("/features")
+    public Features features() {
+        return new Features(resets.isAvailable());
+    }
+
+    /** Ответ одинаковый для любой почты: так нельзя узнать, кто зарегистрирован. */
+    @PostMapping("/password/forgot")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody ForgotRequest body, HttpServletRequest request) {
+        if (!resets.isAvailable()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Отправка писем не настроена");
+        }
+        limiter.hit("forgot:" + request.getRemoteAddr(), 30);
+        limiter.hit("forgot:" + AccountService.normalizeEmail(body.email()), 3);
+        resets.sendLink(body.email());
+    }
+
+    @PostMapping("/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetRequest body, HttpServletRequest request) {
+        limiter.hit("reset:" + request.getRemoteAddr(), 30);
+        closeSessions(resets.reset(body.token(), body.newPassword()), null);
     }
 
     @GetMapping("/me")
