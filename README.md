@@ -33,6 +33,12 @@ java -jar target/task-tracker.jar
 
 ## Публикация в интернете
 
+### Render, бесплатно для показа
+
+[Развернуть на Render](https://render.com/deploy?repo=https://github.com/Adilbi/task-tracker/tree/spring-boot): сайт и база создаются по файлу `render.yaml`. Без посетителей сайт засыпает через 15 минут. Бесплатная база закрывается через 30 дней, и ещё через 14 дней данные удаляются.
+
+### Свой сервер
+
 Нужен сервер с Docker и домен, направленный на его адрес.
 
 ```bash

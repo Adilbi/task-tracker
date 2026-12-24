@@ -1,0 +1,28 @@
+# Render Blueprint: сайт и база на бесплатном тарифе.
+# Бесплатная база удаляется: через 30 дней закрывается, ещё через 14 стирается.
+services:
+  - type: web
+    name: task-tracker
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: spring-boot
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: task-tracker-db
+          property: connectionString
+      - key: PORT
+        value: "10000"
+      - key: TASKTRACKER_API_DOCS
+        value: "false"
+
+databases:
+  - name: task-tracker-db
+    plan: free
+    region: frankfurt
+    databaseName: tasktracker
+    user: tracker
+    postgresMajorVersion: "18"
+    ipAllowList: []
